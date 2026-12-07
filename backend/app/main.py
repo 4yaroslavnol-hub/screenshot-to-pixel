@@ -10,6 +10,7 @@ from app.core.config import API_PREFIX, APP_VERSION, Settings
 from app.core.errors import register_exception_handlers
 from app.services.backtest import BacktestService
 from app.services.market_data import MarketDataService
+from app.services.stress_test import StressTestService
 from app.utils.request_id import RequestIdMiddleware
 
 
@@ -17,16 +18,18 @@ def create_app(
     settings: Settings | None = None,
     market_data: MarketDataService | None = None,
     backtest: BacktestService | None = None,
+    stress_test: StressTestService | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(
         title="Portfolio Financial Engine",
         version=APP_VERSION,
-        description="Health, system status, asset catalog, historical source data (Yahoo Finance prices, NBU USD/UAH) and historical portfolio backtesting. No tax, Monte Carlo or risk metrics yet.",
+        description="Health, system status, asset catalog, historical source data (Yahoo Finance prices, NBU USD/UAH) historical portfolio backtesting and Monte Carlo stress testing (VaR / CVaR in USD and UAH). No tax model, hypothetical shocks or crisis scenarios yet.",
     )
     app.state.settings = settings
     app.state.market_data = market_data or MarketDataService.from_settings(settings)
     app.state.backtest = backtest or BacktestService(app.state.market_data)
+    app.state.stress_test = stress_test or StressTestService(app.state.market_data)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
         CORSMiddleware,

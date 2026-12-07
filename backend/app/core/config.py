@@ -102,6 +102,8 @@ class Settings:
     cache_ttl_seconds: int = 86_400
     cache_dir: Path = field(default=DEFAULT_CACHE_DIR)
     max_history_days: int = 7_320
+    # Stress test computational budget: simulations * horizon_sessions * (assets + 1) must not exceed it.
+    stress_max_elements: int = 16_000_000
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
@@ -132,4 +134,7 @@ class Settings:
             cache_ttl_seconds=_parse_int("CACHE_TTL_SECONDS", env.get("CACHE_TTL_SECONDS"), 86_400, 0, 31_536_000),
             cache_dir=Path(cache_dir_raw) if cache_dir_raw else DEFAULT_CACHE_DIR,
             max_history_days=_parse_int("MAX_HISTORY_DAYS", env.get("MAX_HISTORY_DAYS"), 7_320, 1, 36_600),
+            stress_max_elements=_parse_int(
+                "STRESS_MAX_ELEMENTS", env.get("STRESS_MAX_ELEMENTS"), 16_000_000, 1, 1_000_000_000
+            ),
         )

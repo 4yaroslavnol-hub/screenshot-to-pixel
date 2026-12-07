@@ -53,6 +53,27 @@ class ModelingPolicy(BaseModel):
     # Volatility, Sharpe and Sortino need at least this many periodic returns.
     risk_min_periods: int = 20
     risk_methodology_version: Literal["risk-1.0"] = "risk-1.0"
+    # --- Stress testing, phase 1: correlated Monte Carlo (defaults reuse the fields above) ---
+    stress_model_version: Literal["stress-1.0"] = "stress-1.0"
+    # Hard request limits; a request above them is rejected (422 stress_limit_exceeded), never reduced.
+    stress_max_simulations: int = 10_000
+    stress_max_horizon_sessions: int = 2_520
+    # Minimum number of complete multivariate daily return observations for the estimation.
+    stress_min_observations: int = 252
+    # Default estimation window: this many years ending on the latest available session.
+    stress_default_estimation_years: int = 5
+    # Percentiles kept for the daily portfolio paths; individual paths are never returned.
+    stress_path_percentiles: tuple[float, ...] = (5.0, 25.0, 50.0, 75.0, 95.0)
+    # Percentiles and histogram resolution reported for the final value and loss distributions.
+    stress_distribution_percentiles: tuple[float, ...] = (1.0, 5.0, 10.0, 25.0, 50.0, 75.0, 90.0, 95.0, 99.0)
+    stress_histogram_bins: int = 50
+    # Simulations are generated in blocks of about this many simulated factor values (memory control).
+    stress_block_elements: int = 1_000_000
+    # Covariance repair: eigenvalues below (largest eigenvalue * this factor) are raised to that floor.
+    # 1.4901161193847656e-08 is sqrt(float64 machine epsilon).
+    stress_eigenvalue_floor_factor: float = 1.4901161193847656e-08
+    # Fewer simulations than this still run, with a warning that tail estimates are noisy.
+    stress_noisy_tail_below_simulations: int = 1_000
 
 
 DEFAULT_POLICY = ModelingPolicy()

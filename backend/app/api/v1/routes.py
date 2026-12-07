@@ -5,17 +5,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 
-from app.api.deps import get_backtest, get_market_data, get_settings
+from app.api.deps import get_backtest, get_market_data, get_settings, get_stress_test
 from app.core.config import Settings
 from app.schemas.assets import SYMBOL_PATTERN, AssetCatalogResponse, AssetOut
 from app.schemas.common import ErrorResponse
 from app.schemas.health import HealthResponse
 from app.schemas.portfolio import BacktestRequest, BacktestResponse
 from app.schemas.market_data import ExchangeRateHistoryResponse, MarketDataHistoryResponse
+from app.schemas.stress import StressTestRequest, StressTestResponse
 from app.schemas.system import SystemStatusResponse
 from app.services import asset_catalog, system_status
 from app.services.backtest import BacktestService
 from app.services.market_data import MarketDataService
+from app.services.stress_test import StressTestService
 
 router = APIRouter()
 _errors = {422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}}
@@ -100,3 +102,16 @@ def portfolio_backtest(
     backtest: Annotated[BacktestService, Depends(get_backtest)],
 ) -> BacktestResponse:
     return backtest.run(request)
+
+
+@router.post(
+    "/portfolio/stress-test",
+    response_model=StressTestResponse,
+    tags=["Portfolio"],
+    responses=_provider_errors,
+)
+def portfolio_stress_test(
+    request: StressTestRequest,
+    stress: Annotated[StressTestService, Depends(get_stress_test)],
+) -> StressTestResponse:
+    return stress.run(request)

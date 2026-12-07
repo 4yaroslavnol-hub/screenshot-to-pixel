@@ -23,3 +23,8 @@
 - [x] Import the archive unchanged; build, 51 frontend and 146 backend tests pass.
 - [ ] Add https://id-preview--48b5e6ed-27bf-4608-86c7-7b557683c0d4.lovable.app to FRONTEND_ORIGINS on the Render service (backend rejects this origin; needs the owner's Render access).
 - [ ] Receive the complete handover brief (the pasted file ends mid-sentence in section 3).
+
+# Stress testing — phase 1 (Monte Carlo engine, backend only)
+- [x] Monte Carlo engine, VaR/CVaR, service, schemas, POST /api/v1/portfolio/stress-test, tests and documentation.
+- [ ] Redeploy the Render backend so the endpoint exists on the hosted service (needs the owner's Render access).
+- [ ] Phase 2 — waits for the owner's approval; do not start automatically.

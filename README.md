@@ -31,6 +31,7 @@ python3 -m venv .venv
 - `GET /api/v1/market-data/history?symbol=SPY&start_date=2024-01-01&end_date=2024-12-31`
 - `GET /api/v1/exchange-rates/history?currency=USD&start_date=2024-01-01&end_date=2024-12-31`
 - `POST /api/v1/portfolio/backtest` — see the Version 6 report for input, response, alignment and calculation order.
+- `POST /api/v1/portfolio/stress-test` — Monte Carlo stress test with USD/UAH VaR and CVaR (backend only; see [stress phase 1](docs/STRESS_PHASE_1_MONTE_CARLO.md)).
 - Exact tested versions: `pip install -r requirements.lock` (Python 3.11).
 - OpenAPI documentation: `http://127.0.0.1:8000/docs`
 - Production: deploy to a Python-capable host with HTTPS; configure `FRONTEND_ORIGINS` as a comma-separated exact origin allowlist. Development default: `http://localhost:8080`.

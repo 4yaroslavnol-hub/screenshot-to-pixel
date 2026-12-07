@@ -87,6 +87,7 @@ def test_only_approved_endpoints_exist():
             "/api/v1/health", "/api/v1/system/status", "/api/v1/assets", "/api/v1/assets/{symbol}",
             "/api/v1/market-data/history", "/api/v1/exchange-rates/history",
             "/api/v1/portfolio/backtest",
+            "/api/v1/portfolio/stress-test",  # approved in stress testing phase 1 (Monte Carlo)
         }
-        # Later phases (tax, Monte Carlo, risk, stress) must not be exposed yet.
-        assert not any(k in p for p in paths for k in ("tax", "monte", "risk", "stress", "var"))
+        # Later phases (tax, hypothetical shocks, crisis scenarios, live valuation) must not be exposed yet.
+        assert not any(k in p for p in paths for k in ("tax", "shock", "crisis", "scenario", "live"))
