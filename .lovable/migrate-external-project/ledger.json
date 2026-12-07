@@ -1,0 +1,49 @@
+{
+  "source": "code archive screenshot-to-pixel-main.zip (68c50ad)",
+  "scope": "verbatim project import; inspect, do not modify",
+  "capabilities": [
+    {
+      "capability": "frontend code (TanStack Start, features, tests)",
+      "source": "src/",
+      "outcome": "preserve without rewriting",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "Python FastAPI backend source, tests and docs",
+      "source": "backend/, docs/",
+      "outcome": "preserve without rewriting",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "external backend hosting (Render / Railway)",
+      "source": "render.yaml, backend/railway.json, backend/Dockerfile",
+      "outcome": "preserve; no deployment or service changes",
+      "status": "preserved",
+      "next_action": "owner adds this project's preview origin to FRONTEND_ORIGINS on the hosted service"
+    },
+    {
+      "capability": "public frontend configuration",
+      "source": ".env (VITE_API_BASE_URL only)",
+      "outcome": "restore as-is",
+      "status": "pending",
+      "next_action": "blocked until the hosted backend allows this preview origin"
+    },
+    {
+      "capability": "database, records, auth, payments, email, storage",
+      "source": "none detected",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": "none"
+    }
+  ],
+  "verification": {
+    "archive_parity": "all imported files match the archive byte-for-byte (old plan files and old ledger left out)",
+    "build": "build OK",
+    "frontend_tests": "51 passed",
+    "backend_tests": "146 passed (Python 3.13, requirements.lock)",
+    "preview": "page and backtest form render; backend badge shows unavailable (CORS)",
+    "live_backend": "health 200, backtest returns risk block; no Access-Control-Allow-Origin for this project's preview origin"
+  }
+}

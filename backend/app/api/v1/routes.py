@@ -1,0 +1,102 @@
+"""HTTP layer only: validate, delegate to services, return schemas."""
+
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query
+
+from app.api.deps import get_backtest, get_market_data, get_settings
+from app.core.config import Settings
+from app.schemas.assets import SYMBOL_PATTERN, AssetCatalogResponse, AssetOut
+from app.schemas.common import ErrorResponse
+from app.schemas.health import HealthResponse
+from app.schemas.portfolio import BacktestRequest, BacktestResponse
+from app.schemas.market_data import ExchangeRateHistoryResponse, MarketDataHistoryResponse
+from app.schemas.system import SystemStatusResponse
+from app.services import asset_catalog, system_status
+from app.services.backtest import BacktestService
+from app.services.market_data import MarketDataService
+
+router = APIRouter()
+_errors = {422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}}
+
+
+@router.get("/health", response_model=HealthResponse, tags=["Infrastructure"])
+def health() -> HealthResponse:
+    return system_status.health()
+
+
+@router.get(
+    "/system/status", response_model=SystemStatusResponse, tags=["Infrastructure"], responses=_errors
+)
+def get_system_status(
+    settings: Annotated[Settings, Depends(get_settings)],
+    market: Annotated[MarketDataService, Depends(get_market_data)],
+) -> SystemStatusResponse:
+    return system_status.system_status(settings, market.health)
+
+
+@router.get("/assets", response_model=AssetCatalogResponse, tags=["Assets"], responses=_errors)
+def list_assets() -> AssetCatalogResponse:
+    return asset_catalog.list_assets()
+
+
+@router.get(
+    "/assets/{symbol}",
+    response_model=AssetOut,
+    tags=["Assets"],
+    responses={404: {"model": ErrorResponse}, **_errors},
+)
+def get_asset(
+    symbol: Annotated[str, Path(pattern=SYMBOL_PATTERN, max_length=15)],
+) -> AssetOut:
+    return asset_catalog.get_asset(symbol)
+
+
+_provider_errors = {
+    404: {"model": ErrorResponse}, 502: {"model": ErrorResponse},
+    503: {"model": ErrorResponse}, 504: {"model": ErrorResponse}, **_errors,
+}
+
+
+@router.get(
+    "/market-data/history",
+    response_model=MarketDataHistoryResponse,
+    tags=["Market data"],
+    responses=_provider_errors,
+)
+def market_data_history(
+    market: Annotated[MarketDataService, Depends(get_market_data)],
+    symbol: Annotated[str, Query(pattern=SYMBOL_PATTERN, max_length=15)],
+    start_date: date,
+    end_date: date,
+) -> MarketDataHistoryResponse:
+    return market.price_history(symbol, start_date, end_date)
+
+
+@router.get(
+    "/exchange-rates/history",
+    response_model=ExchangeRateHistoryResponse,
+    tags=["Market data"],
+    responses=_provider_errors,
+)
+def exchange_rate_history(
+    market: Annotated[MarketDataService, Depends(get_market_data)],
+    currency: Annotated[str, Query(min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$")],
+    start_date: date,
+    end_date: date,
+) -> ExchangeRateHistoryResponse:
+    return market.exchange_rate_history(currency, start_date, end_date)
+
+
+@router.post(
+    "/portfolio/backtest",
+    response_model=BacktestResponse,
+    tags=["Portfolio"],
+    responses=_provider_errors,
+)
+def portfolio_backtest(
+    request: BacktestRequest,
+    backtest: Annotated[BacktestService, Depends(get_backtest)],
+) -> BacktestResponse:
+    return backtest.run(request)

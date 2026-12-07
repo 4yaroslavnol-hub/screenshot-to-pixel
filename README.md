@@ -1,29 +1,39 @@
-# Welcome to your Lovable project
+# Investment Portfolio Modeling and Stress Testing Platform with Currency Risk and Taxation
 
-This project was built with [Lovable](https://lovable.dev).
+Version 6: historical portfolio backtesting alongside the dashboard prototype rendered from clearly labelled synthetic demo fixtures (`src/lib/demo-fixtures.ts`), plus a Python backend with health, system status, asset catalog and real historical source data (Yahoo Finance daily prices, official NBU USD/UAH rates) with a file cache. The header indicator reflects real backend health. The separate real-backtest section displays Python-calculated USD/UAH results; existing DEMO fixtures remain unchanged. Tax, Monte Carlo and risk calculations are not implemented.
 
-## Build with Lovable
+See [architecture](docs/ARCHITECTURE.md), [frontend architecture](docs/FRONTEND_ARCHITECTURE.md) and [Version 3 merge notes](docs/VERSION_3_MERGE_NOTES.md), [Version 4 notes](docs/VERSION_4_BACKEND_FOUNDATION.md), [Version 5 market data](docs/VERSION_5_MARKET_DATA.md) and [Version 6 backtesting report](docs/VERSION_6_PORTFOLIO_BACKTESTING.md) for methodology, exact checks and known limitations.
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+## Frontend
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Existing Lovable scaffold: TanStack Start, React 19, TypeScript, Tailwind CSS, and Recharts (available for future charts).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev
+bun run test
 ```
 
-## Built with
+## External Python service
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+`backend/` is a separately deployed Python 3.11+ service. Lovable does not host it. It exposes health, system status, the asset catalog and historical prices / NBU rates; it performs historical holdings-based backtesting and monthly rebalancing. Settings: `backend/.env.example` (no API keys needed).
+
+From `backend/`:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python -m pytest
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+- `GET /api/v1/health`, `GET /api/v1/system/status`, `GET /api/v1/assets`, `GET /api/v1/assets/{symbol}`
+- `GET /api/v1/market-data/history?symbol=SPY&start_date=2024-01-01&end_date=2024-12-31`
+- `GET /api/v1/exchange-rates/history?currency=USD&start_date=2024-01-01&end_date=2024-12-31`
+- `POST /api/v1/portfolio/backtest` — see the Version 6 report for input, response, alignment and calculation order.
+- Exact tested versions: `pip install -r requirements.lock` (Python 3.11).
+- OpenAPI documentation: `http://127.0.0.1:8000/docs`
+- Production: deploy to a Python-capable host with HTTPS; configure `FRONTEND_ORIGINS` as a comma-separated exact origin allowlist. Development default: `http://localhost:8080`.
+- Connect the frontend by setting `VITE_API_BASE_URL` (see `.env.example`) to the backend's HTTPS origin; unset, the header shows "не налаштовано".
+
+No authentication, database, trading, fabricated results, or JavaScript financial engine is introduced.
