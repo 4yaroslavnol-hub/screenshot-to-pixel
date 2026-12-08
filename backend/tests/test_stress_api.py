@@ -390,3 +390,56 @@ def test_backtest_endpoint_is_unchanged_by_the_stress_service(api):
         "allocations": [{"symbol": "SPY", "weight": 1.0}],
     })
     assert r.status_code == 200 and "risk" in r.json() and "results" not in r.json()
+
+
+# ----- audit regressions ----------------------------------------------------------------------
+
+def test_collinear_assets_trigger_a_reported_covariance_correction(api):
+    """QQQ = 0.8 * SPY: identical log returns, so the covariance matrix is singular."""
+    qqq = {d: v * 0.8 for d, v in SPY.items()}
+    client, _, _ = api(yahoo=yahoo_handler({"SPY": SPY, "QQQ": qqq}))
+    r = post(client, allocations=[{"symbol": "SPY", "weight": 0.5}, {"symbol": "QQQ", "weight": 0.5}])
+    assert r.status_code == 200, r.text
+    body = r.json()
+    correction = body["model"]["covariance_correction"]
+    assert correction is not None
+    assert correction["min_eigenvalue_original"] < correction["eigenvalue_floor"] <= correction["max_eigenvalue"]
+    assert correction["min_eigenvalue_corrected"] > 0 and correction["correction_norm"] > 0
+    warning = next(w for w in body["warnings"] if w["code"] == "covariance_corrected")
+    assert warning["details"] == {
+        "min_eigenvalue_original": correction["min_eigenvalue_original"],
+        "min_eigenvalue_corrected": correction["min_eigenvalue_corrected"],
+        "correction_norm": correction["correction_norm"],
+    }
+    # Reported statistics are the uncorrected estimates; results stay finite.
+    assert body["model"]["correlation"][0][1] == pytest.approx(1.0, abs=1e-9)
+    assert body["model"]["daily_volatility"][0] == pytest.approx(body["model"]["daily_volatility"][1], rel=1e-9)
+    assert body["results"]["tail_risk_uah"]["cvar"] >= body["results"]["tail_risk_uah"]["var"]
+
+
+def test_small_tail_sample_is_reported(api):
+    client, _, _ = api()
+    body = post(client, simulations=1_000, confidence=0.999).json()
+    for cur in ("usd", "uah"):
+        risk = body["results"][f"tail_risk_{cur}"]
+        assert risk["tail_count"] == 1
+        assert risk["cvar"] == body["results"][f"loss_{cur}"]["maximum"] >= risk["var"]  # the single worst loss
+    warned = {w["symbol"]: w for w in body["warnings"] if w["code"] == "small_tail_sample"}
+    assert set(warned) == {"USD", "UAH"}
+    assert warned["UAH"]["details"] == {"tail_count": 1.0, "minimum_tail_observations": 20.0}
+    assert not [w for w in post(client).json()["warnings"] if w["code"] == "small_tail_sample"]  # 20 in the tail
+
+
+def test_requested_simulation_count_is_never_altered(api):
+    client, _, _ = api()
+    for simulations in (1, 333, 1_001):
+        results = post(client, simulations=simulations, horizon_sessions=21).json()["results"]
+        for key in ("final_value_usd", "final_value_uah", "loss_usd", "loss_uah"):
+            assert results[key]["count"] == simulations == sum(results[key]["histogram"]["counts"])
+        assert results["attribution_average"]["simulation_count"] == simulations
+
+
+def test_stress_test_without_a_configured_provider_is_503():
+    app = create_app(Settings(market_data_provider=None))
+    r = TestClient(app, raise_server_exceptions=False).post(URL, json=BODY)
+    assert r.status_code == 503 and r.json()["error"]["code"] == "provider_not_configured"

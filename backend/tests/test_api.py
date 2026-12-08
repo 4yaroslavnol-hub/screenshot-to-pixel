@@ -27,10 +27,15 @@ def test_system_status_never_reports_unimplemented_services_as_available():
     assert body["demo_mode"] is False
     states = {s["id"]: s["status"] for s in body["services"]}
     assert {k for k, v in states.items() if v == "available"} == {
-        "health", "asset_catalog", "market_data", "exchange_rates", "currency_conversion", "backtesting"
+        "health", "asset_catalog", "market_data", "exchange_rates", "currency_conversion", "backtesting",
+        "monte_carlo", "risk",  # stress testing phase 1: POST /portfolio/stress-test
     }
-    for sid in ("monte_carlo", "risk", "tax", "stress_scenarios", "live_valuation"):
+    for sid in ("tax", "stress_scenarios", "live_valuation"):
         assert states[sid] == "not_implemented"
+    assert set(states) == {
+        "health", "asset_catalog", "market_data", "exchange_rates", "currency_conversion", "backtesting",
+        "monte_carlo", "risk", "tax", "stress_scenarios", "live_valuation",
+    }
     # Implemented and configured, but never reported available without a real request.
     for p in body["market_data"]["providers"]:
         assert p["implemented"] is True and p["configured"] is True
@@ -116,3 +121,11 @@ def test_cors_allows_only_configured_origins():
         bad = c.get("/api/v1/health", headers={"Origin": "https://evil.example"})
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:8080"
     assert "access-control-allow-origin" not in bad.headers
+
+
+def test_system_status_reports_monte_carlo_and_var_only_when_their_data_sources_are_configured():
+    for overrides in ({"market_data_provider": None}, {"nbu_enabled": False}):
+        with client(**overrides) as c:
+            states = {s["id"]: s["status"] for s in c.get("/api/v1/system/status").json()["services"]}
+        assert states["monte_carlo"] == states["risk"] == states["backtesting"] == "not_configured"
+        assert states["tax"] == states["stress_scenarios"] == states["live_valuation"] == "not_implemented"

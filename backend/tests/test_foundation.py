@@ -89,5 +89,12 @@ def test_only_approved_endpoints_exist():
             "/api/v1/portfolio/backtest",
             "/api/v1/portfolio/stress-test",  # approved in stress testing phase 1 (Monte Carlo)
         }
-        # Later phases (tax, hypothetical shocks, crisis scenarios, live valuation) must not be exposed yet.
-        assert not any(k in p for p in paths for k in ("tax", "shock", "crisis", "scenario", "live"))
+        # Only POST is exposed on the stress-test path.
+        assert set(paths["/api/v1/portfolio/stress-test"]) == {"post"}
+        # Nothing else from later phases may be exposed: the original keywords stay forbidden, and
+        # "stress" is allowed only in the one approved path above.
+        others = [p for p in paths if p != "/api/v1/portfolio/stress-test"]
+        assert not any(k in p for p in others for k in ("tax", "monte", "risk", "stress", "var"))
+        assert not any(
+            k in p for p in paths for k in ("tax", "monte", "risk", "var", "shock", "crisis", "scenario", "live")
+        )

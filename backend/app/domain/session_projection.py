@@ -27,9 +27,15 @@ class ProjectedXnysCalendar:
         """Sessions with start <= session <= end, ascending."""
         if start > end:
             return []
-        # Five-year buckets keep the number of distinct cached calendars small.
-        cal = _xnys(start.year - start.year % 5, end.year + (4 - end.year % 5))
-        return [ts.date() for ts in cal.sessions_in_range(start.isoformat(), end.isoformat())]
+        # Five-year buckets keep the number of distinct cached calendars small. One extra year on
+        # each side keeps the requested range inside the calendar, and the range is clamped to the
+        # calendar's first and last session: exchange_calendars rejects a bound outside them
+        # (1 January of the first year is never a session).
+        cal = _xnys(start.year - start.year % 5 - 1, end.year + (4 - end.year % 5) + 1)
+        lo, hi = max(start, cal.first_session.date()), min(end, cal.last_session.date())
+        if lo > hi:
+            return []
+        return [ts.date() for ts in cal.sessions_in_range(lo.isoformat(), hi.isoformat())]
 
     def next_sessions(self, after: date, count: int) -> list[date]:
         """The first `count` sessions strictly after `after`."""

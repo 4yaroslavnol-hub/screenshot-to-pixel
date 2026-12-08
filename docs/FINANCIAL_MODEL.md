@@ -132,6 +132,25 @@ Preserve the negative drawdown series internally. Dashboard magnitude may be dis
 
 ## 6. Correlated Monte Carlo specification
 
+> **Implemented behavior — `stress-1.0` (stress testing phase 1).** The paragraphs of this section are
+> the original specification. Where the implementation differs, this note is authoritative; full
+> details are in [STRESS_PHASE_1_MONTE_CARLO.md](STRESS_PHASE_1_MONTE_CARLO.md).
+>
+> - **Starting holdings.** The simulation does **not** continue from the final holdings of a historical
+>   backtest. It starts at `t0`, the last valid session of the estimation window: the UAH capital of the
+>   request is converted to USD at the NBU rate applicable to `t0` and allocated to the **target
+>   weights** at `t0` prices. `t0` is the initial allocation and never a rebalancing event. Continuing
+>   from backtest holdings, as described below, is not implemented.
+> - **Estimation window.** Requested explicitly or defaulting to five years ending today; at least 252
+>   complete return observations are required (not 60). The actual range and count are returned.
+> - **Seed.** Optional; when omitted a seed is generated and returned (there is no fixed default of 42).
+> - **Tax.** No net-of-tax values: USD and gross UAH only.
+> - **Decisions that were pending below and are now fixed:** sample standard deviation and covariance
+>   use n − 1; quantiles use linear interpolation between order statistics (NumPy default); the generator
+>   is `numpy.random.default_rng` (PCG64); a covariance matrix that fails Cholesky is repaired by an
+>   eigenvalue floor of λmax·√ε with the original variances restored, and the repair is always reported
+>   (it is never silent, and a second failure is an error).
+
 Defaults: 1,000 scenarios, 252 future XNYS sessions, 95% confidence, random seed 42. Simulate all selected assets and USD/UAH as a distinct jointly correlated factor. Do not assume FX independence.
 
 From synchronized, consecutive valid historical sessions:
@@ -167,6 +186,11 @@ Output daily 5th, 25th, 50th (median), 75th and 95th percentiles for each series
 
 ## 7. VaR and CVaR
 
+> **Implemented behavior — `stress-1.0`.** There is no tax model yet, so losses are measured on gross
+> values, separately in USD (against the initial USD capital) and in UAH (against the initial UAH
+> capital): `Loss = initial − final`. The quantile convention and the tail rule below are implemented
+> as written; the tail count is reported and a tail of fewer than 20 simulations carries a warning.
+
 Let \(N_{current}\) be the current hypothetical net UAH value at the historical/simulation boundary, and \(N_{k,final}\) the scenario's final hypothetical net UAH value under the same original-capital tax convention.
 
 \[
@@ -188,7 +212,7 @@ Report UAH amounts and percentages \(100\,VaR_{95}/N_{current}\) and \(100\,CVaR
 - Adjusted-price returns represent an abstract adjusted-price/total-return-style unit model. Quantities based on adjusted prices are not necessarily broker-share counts; dividends/splits must not be separately credited on top of already adjusted series. Provider adjustment behavior requires verification.
 - Constant historical mean/covariance and Gaussian log-return shocks omit fat tails, structural changes, policy shocks and time-varying volatility. Simulated FX is stochastic, not a forecast of NBU policy.
 - Historical adjusted data may reflect later corporate-action revisions; a current download is not guaranteed point-in-time data. The limitation is explicit in the data policy.
-- Pending: exact weight residual tolerance; configurable tax/input limits; calibration-window selection; quantile method; final-distribution standard-deviation convention; covariance repair policy; random generator/version; serialization precision; provider adjustment semantics and usage rights.
+- Pending: configurable tax/input limits; serialization precision; provider adjustment semantics and usage rights. Decided for `stress-1.0` (see the note in §6): calibration-window selection, quantile method, final-distribution standard-deviation convention, covariance repair policy, random generator. The weight residual tolerance was fixed in Version 6 (`policy.py`).
 - Exact NBU intraday publication times may be unavailable; end-of-UTC-day valuation is a documented daily information convention, not proof of historical intraday tradability.
 
 No financial functionality has been implemented or verified by this documentation phase.

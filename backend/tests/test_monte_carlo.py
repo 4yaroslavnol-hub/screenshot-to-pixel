@@ -256,3 +256,50 @@ def test_simulation_with_rebalancing_matches_the_engine_on_a_simulated_path():
         )
         assert np.abs(sim.values_usd[k] - engine.values_usd).max() <= 1e-9
         assert np.abs(sim.values_usd[k] * sim.fx_rates[k] - engine.values_uah).max() <= 1e-7
+
+
+# ----- audit regressions --------------------------------------------------------------------
+
+def test_factor_order_is_preserved_from_covariance_to_simulated_paths():
+    """Each factor keeps its own volatility and correlations through the full simulator."""
+    def one_session(weights):
+        return simulate_portfolio(
+            mean=np.zeros(3), cholesky=CHOL, initial_prices=np.array([100.0, 50.0]), initial_fx=40.0,
+            weights=np.array(weights), initial_capital_usd=1_000.0, rebalance=np.zeros(2, dtype=bool),
+            simulations=200_000, horizon=1, seed=3,
+        )
+    first, second = one_session([1.0, 0.0]), one_session([0.0, 1.0])
+    r0 = np.log(first.values_usd[:, 1] / 1_000.0)  # only asset 0 held
+    r1 = np.log(second.values_usd[:, 1] / 1_000.0)  # only asset 1 held
+    rfx = np.log(first.fx_rates[:, 1] / 40.0)
+    assert [r0.std(ddof=1), r1.std(ddof=1), rfx.std(ddof=1)] == pytest.approx(VOL.tolist(), rel=0.01)
+    assert np.corrcoef([r0, r1, rfx]) == pytest.approx(CORR, abs=0.01)
+    assert np.array_equal(first.fx_rates, second.fx_rates)  # same seed, same factor draws
+
+
+def test_every_requested_simulation_is_produced_whatever_the_block_size():
+    for simulations, block_elements in ((1, 10), (7, 1), (301, 60 * 3 * 7), (1_000, 60 * 3 * 999)):
+        sim = simulate(simulations=simulations, block_elements=block_elements)
+        assert sim.values_usd.shape == sim.fx_rates.shape == (simulations, 61)
+        assert np.isfinite(sim.values_usd).all() and (sim.values_usd[:, -1] != sim.values_usd[:, 0]).all()
+        assert len(np.unique(sim.values_usd[:, -1])) == simulations  # no block was reused or skipped
+
+
+def test_projected_calendar_handles_ranges_that_start_or_end_on_a_calendar_boundary():
+    """Regression: 1 January of a five-year bucket is not a session and used to raise."""
+    projection = ProjectedXnysCalendar()
+    backtest_calendar = XnysCalendar()
+    assert projection.sessions(date(2025, 1, 1), date(2025, 1, 6)) == [
+        date(2025, 1, 2), date(2025, 1, 3), date(2025, 1, 6)
+    ]
+    assert projection.next_sessions(date(2024, 12, 31), 2)[0] == date(2025, 1, 2)
+    assert projection.sessions(date(2029, 12, 28), date(2030, 1, 2)) == [
+        date(2029, 12, 28), date(2029, 12, 31), date(2030, 1, 2)
+    ]
+    for t0 in (date(2025, 1, 15), date(2020, 1, 2), date(2024, 12, 31), date(2019, 12, 31)):
+        future = projection.next_sessions(t0, 300)
+        path = [t0, *future]
+        assert future == backtest_calendar.sessions(t0 + (date(2025, 1, 2) - date(2025, 1, 1)), future[-1])
+        expected = {d for d in first_sessions_of_months(backtest_calendar, t0, path[-1]) if d != t0}
+        assert {d for d, m in zip(path, rebalance_mask(projection, path)) if m} == expected
+    assert projection.sessions(date(2025, 1, 6), date(2025, 1, 2)) == []

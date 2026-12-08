@@ -74,6 +74,8 @@ class ModelingPolicy(BaseModel):
     stress_eigenvalue_floor_factor: float = 1.4901161193847656e-08
     # Fewer simulations than this still run, with a warning that tail estimates are noisy.
     stress_noisy_tail_below_simulations: int = 1_000
+    # CVaR averaged over fewer tail simulations than this is reported with a warning.
+    stress_min_tail_observations: int = 20
 
 
 DEFAULT_POLICY = ModelingPolicy()

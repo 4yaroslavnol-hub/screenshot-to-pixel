@@ -26,5 +26,6 @@
 
 # Stress testing — phase 1 (Monte Carlo engine, backend only)
 - [x] Monte Carlo engine, VaR/CVaR, service, schemas, POST /api/v1/portfolio/stress-test, tests and documentation.
+- [x] Final audit: calendar boundary fix, status report, foundation test, documentation; 227 backend tests pass on Python 3.11 and 3.13.
 - [ ] Redeploy the Render backend so the endpoint exists on the hosted service (needs the owner's Render access).
 - [ ] Phase 2 — waits for the owner's approval; do not start automatically.

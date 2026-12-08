@@ -153,3 +153,38 @@ def test_zero_fx_volatility_gives_identical_relative_usd_and_uah_losses():
     assert np.array_equal(usd.tail, uah.tail)
     a = currency_attribution(capital, capital_usd, final_usd, 41.5, sim.fx_rates[:, -1])
     assert (a.fx == 0).all() and (a.interaction == 0).all()
+
+
+# ----- audit: interpolated VaR versus the observations averaged in CVaR -----------------------
+
+@pytest.mark.parametrize("simulations, confidence, tail_count", [
+    (100, 0.95, 5),      # VaR lies between the 95th and 96th ordered loss -> 5 observations above it
+    (101, 0.95, 6),      # VaR is exactly the 96th ordered loss -> it is included (ties count)
+    (1_000, 0.95, 50),
+    (1_000, 0.999, 1),   # CVaR is the single largest loss
+    (10, 0.99, 1),
+    (2, 0.95, 1),
+    (1, 0.95, 1),        # one simulation: VaR = CVaR = that loss
+])
+def test_tail_is_every_observation_at_or_above_the_interpolated_var(simulations, confidence, tail_count):
+    loss = np.random.default_rng(simulations).normal(0.0, 100.0, simulations)
+    r = tail_risk(loss, 1_000.0, confidence)
+    ordered = np.sort(loss)
+    assert r.tail_count == tail_count == int((loss >= r.var).sum())
+    assert r.var <= ordered[-1]  # interpolation never passes the largest loss: the tail is never empty
+    if tail_count < simulations:
+        assert ordered[simulations - tail_count - 1] <= r.var <= ordered[simulations - tail_count]
+    assert r.cvar == pytest.approx(ordered[simulations - tail_count:].mean(), rel=1e-12)
+    assert r.cvar >= r.var
+    # The tail never holds more than (1 - confidence) of the simulations, plus the VaR observation itself.
+    assert tail_count <= (1 - confidence) * (simulations - 1) + 1 + 1e-9
+
+
+def test_tail_risk_is_scale_invariant():
+    base = np.random.default_rng(1).normal(0.0, 1.0, 5_000)
+    reference = tail_risk(base, 10.0, 0.95)
+    for scale in (1e-6, 1e6, 1e12):
+        r = tail_risk(base * scale, 10.0 * scale, 0.95)
+        assert r.tail_count == reference.tail_count == 250 and np.array_equal(r.tail, reference.tail)
+        assert r.var_return == pytest.approx(reference.var_return, rel=1e-9)
+        assert r.cvar_return == pytest.approx(reference.cvar_return, rel=1e-9)

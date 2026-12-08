@@ -62,10 +62,15 @@ that close. No fees, no taxes. `domain/monte_carlo.value_paths` repeats the arit
 `domain/portfolio_engine.run_backtest` in the same order; a test confirms equality within 1e-12.
 The backtest engine is not modified.
 
+**Starting holdings.** The simulation starts from the **target allocation weights** at `t0`, with the
+request's UAH capital converted at the `t0` rate. It does not continue from the final holdings of a
+historical backtest; that variant, described in the original text of `FINANCIAL_MODEL.md` §6, is not
+implemented. `FINANCIAL_MODEL.md` §6 now carries a note stating the implemented behavior.
+
 Future sessions come from `exchange_calendars` (`domain/session_projection.py`), because the backtest
-calendar ends about one year ahead. Difference from `FINANCIAL_MODEL.md` §6: that text starts the
-simulation from the final holdings of a backtest; this phase starts from target weights at `t0`, as
-specified for phase 1.
+calendar ends about one year ahead. Both calendars give identical sessions and identical rebalancing
+dates for every starting session since 1993 (checked in the audit). Only dates are projected; no
+future price or rate is read.
 
 ## USD and UAH
 
@@ -80,6 +85,16 @@ Loss = initial value − final value (positive = loss, never clamped). VaR = emp
 losses at the confidence level, linear interpolation (NumPy default), so
 `VaR = initial − Q_{1−c}(final)`. CVaR = mean of losses ≥ VaR; the tail count is reported. Calculated
 separately for USD (against initial USD capital) and UAH. Distribution standard deviation uses n − 1.
+
+VaR is interpolated between two ordered losses, while CVaR averages actual simulations: every loss at
+or above VaR. The tail therefore holds at most `(1 − c)·(S − 1) + 1` simulations (50 of 1 000 at 95%;
+6 of 101, because VaR then equals an observed loss, which is included). With few simulations or a
+very high confidence level the tail can be a single simulation, so CVaR equals the largest loss; a
+`small_tail_sample` warning is returned whenever the tail holds fewer than 20 simulations.
+
+A percentile path is the percentile of all simulations at each session, not one simulated path. The UAH
+lines are percentiles of `V_USD · X` per simulation, not a product of percentiles. Their last points equal
+the percentiles of the final distributions.
 
 ## Limits
 
@@ -109,7 +124,22 @@ the new endpoint.
 
 ## Not done in this phase
 
-- Frontend integration; `system/status` still lists Monte Carlo and VaR/CVaR as not implemented.
+- Frontend integration. `GET /system/status` reports `monte_carlo` and `risk` (VaR / CVaR) as
+  available when prices and NBU rates are configured; `tax`, `stress_scenarios` and `live_valuation`
+  stay not implemented. `GET /health` is unchanged (`financial_engine: historical_backtesting`) because
+  the frontend validates that field.
 - The hosted backend must be redeployed before the endpoint exists there.
 - A rate carried forward (no NBU rate dated on a session) yields a zero exchange-rate return, as the
   existing alignment rule prescribes; the count is in `coverage` (`carried_forward_sessions`).
+
+## Audit (phase 1 final review)
+
+- Fixed: `ProjectedXnysCalendar.sessions` raised when a range began on 1 January of a year divisible
+  by five (not a session), which made a stress test with a starting session in such a January fail.
+  The range is now clamped to the calendar's sessions; covered by a regression test.
+- Added: `small_tail_sample` warning; regression tests for factor ordering, block counts, covariance
+  correction through the endpoint, VaR interpolation edge cases and the status report.
+- Runtime: the Docker image uses Python 3.13; `requirements.lock` pins NumPy 2.4.6 and
+  exchange_calendars 4.13.4. The full suite passes on Python 3.13.18 and 3.11.18 with those versions,
+  and both produce bit-identical simulations for the same seed. Results are reproducible for a fixed
+  NumPy version; a different NumPy or exchange_calendars release may change draws or future holidays.

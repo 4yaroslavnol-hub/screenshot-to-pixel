@@ -13,8 +13,6 @@ from app.services.provider_health import ProviderHealth
 
 _NOT_IMPLEMENTED: tuple[tuple[str, str], ...] = (
     ("tax", "Hypothetical tax model"),
-    ("monte_carlo", "Monte Carlo simulation"),
-    ("risk", "VaR / CVaR"),
     ("stress_scenarios", "Stress scenarios"),
     ("live_valuation", "Live valuation"),
 )
@@ -57,6 +55,15 @@ def system_status(settings: Settings, provider_health: ProviderHealth) -> System
         ),
         ServiceStatus(
             id="backtesting", name="Historical backtesting",
+            status="available" if prices_on and fx_on else "not_configured",
+        ),
+        # Stress testing phase 1: POST /portfolio/stress-test (needs prices and NBU rates).
+        ServiceStatus(
+            id="monte_carlo", name="Monte Carlo simulation",
+            status="available" if prices_on and fx_on else "not_configured",
+        ),
+        ServiceStatus(
+            id="risk", name="VaR / CVaR",
             status="available" if prices_on and fx_on else "not_configured",
         ),
         *(ServiceStatus(id=i, name=n, status="not_implemented") for i, n in _NOT_IMPLEMENTED),

@@ -421,6 +421,15 @@ class StressTestService:
             raise ValidationAppError(exc.code, exc.message, exc.details) from exc
         except ArithmeticError as exc:
             raise ValidationAppError("numerical_instability", str(exc)) from exc
+        for currency, risk in (("USD", risk_usd), ("UAH", risk_uah)):
+            if risk.tail_count < p.stress_min_tail_observations:
+                warnings.append(StressWarning(
+                    code="small_tail_sample", severity="warning", symbol=currency,
+                    message=f"{currency} CVaR is the mean of only {risk.tail_count} simulation(s) with a loss "
+                            "at or above VaR; increase the number of simulations or lower the confidence level",
+                    details={"tail_count": float(risk.tail_count),
+                             "minimum_tail_observations": float(p.stress_min_tail_observations)},
+                ))
 
         def distribution(currency: str, d: Distribution) -> dict[str, object]:
             return {

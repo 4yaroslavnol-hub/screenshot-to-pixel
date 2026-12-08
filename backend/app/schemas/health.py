@@ -10,5 +10,6 @@ class HealthResponse(ApiModel):
     api_version: str
     app_version: str
     stage: Literal["foundation"] = "foundation"
-    # Only historical backtesting exists; tax, Monte Carlo and risk are not implemented.
+    # Kept unchanged for the frontend health contract. Implemented services (backtesting, Monte
+    # Carlo, VaR / CVaR) are listed by GET /system/status; tax is not implemented.
     financial_engine: Literal["historical_backtesting"] = "historical_backtesting"
